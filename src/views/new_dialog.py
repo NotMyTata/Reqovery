@@ -1,7 +1,7 @@
-
-from PySide6.QtWidgets import QDialog, QFileDialog
+from PySide6.QtWidgets import QDialog, QFileDialog, QMessageBox
+from PySide6.QtCore import QThreadPool
+from services.ollama_service import OllamaService
 from ui.generated.ui_new_dialog import Ui_Dialog
-from workers.ollama_worker import OllamaWorker
 from config import OLLAMA_URL
 
 class NewDialog(QDialog):
@@ -12,16 +12,17 @@ class NewDialog(QDialog):
         self.ui = Ui_Dialog()
         self.ui.setupUi(self)
 
-        # self.setup_ui()
+        self.setWindowTitle("New Entry")
+
         self.setup_connections()
         self.load_data()
-
-    # def setup_ui(self):
-    #     self.ui.dialogButtonBox
 
     def setup_connections(self):
         self.ui.pathBrowseButton.clicked.connect(self.browse_folder)
         self.ui.usBrowseButton.clicked.connect(self.browse_csv)
+
+        self.ui.dialogButtonBox.accepted.disconnect()
+        self.ui.dialogButtonBox.accepted.connect(self.validate_fields)
 
     def browse_folder(self):
         folder_path = QFileDialog.getExistingDirectory(
@@ -52,43 +53,43 @@ class NewDialog(QDialog):
         self.ui.urlLineEdit.setText(OLLAMA_URL)
 
     def load_models(self):
-        self.ui.modelComboBox.clear()
         self.ui.modelComboBox.setDisabled(True)
+        self.ui.modelComboBox.setPlaceholderText("Loading models...")
 
-        self.ui.modelComboBox.setEditable(True)
-        self.ui.modelComboBox.setEditText("Loading models...")
-        self.ui.modelComboBox.lineEdit().setReadOnly(True)
+        self.ollama_service = OllamaService()
+        self.ollama_service.signals.finished.connect(self.on_models_loaded)
 
-        self.ollama_worker = OllamaWorker()
-
-        self.ollama_worker.models_loaded.connect(
-            self.on_models_loaded
-        )
-
-        self.ollama_worker.error_occurred.connect(
-            self.on_models_error
-        )
-
-        self.ollama_worker.start()
-
+        QThreadPool.globalInstance().start(self.ollama_service)
 
     def on_models_loaded(self, models):
         self.ui.modelComboBox.clear()
+        self.ui.modelComboBox.addItems(models)
+        self.ui.modelComboBox.setDisabled(not bool(models))
+        self.ui.modelComboBox.setCurrentIndex(0)
 
-        if not models:
-            self.ui.modelComboBox.setEditText("No models available")
-            self.ui.modelComboBox.setDisabled(True)
+    def validate_fields(self):
+        fields = [
+            self.ui.pathLineEdit.text().strip(),
+            self.ui.usLineEdit.text().strip(),
+            self.ui.urlLineEdit.text().strip(),
+            self.ui.modelComboBox.currentText().strip()
+        ]
+
+        if not all(fields):
+            QMessageBox.warning(
+                self,
+                "Validation Error",
+                "Please fill in all required fields."
+            )
             return
 
-        self.ui.modelComboBox.setEditable(False)
-        self.ui.modelComboBox.setDisabled(False)
-        self.ui.modelComboBox.addItems(models)
+        self.accept()
 
-
-    def on_models_error(self, error):
-        self.ui.modelComboBox.setEditText("Ollama unavailable")
-        self.ui.modelComboBox.setDisabled(True)
-
-        print(f"Ollama error: {error}")
-
+    def get_data(self):
+        return {
+            "path": self.ui.pathLineEdit.text().strip(),
+            "csv": self.ui.usLineEdit.text().strip(),
+            "url": self.ui.urlLineEdit.text().strip(),
+            "model": self.ui.modelComboBox.currentText().strip()
+        }
     
