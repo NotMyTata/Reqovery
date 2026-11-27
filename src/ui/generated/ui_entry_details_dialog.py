@@ -24,7 +24,7 @@ class Ui_entryDetailsDialog(object):
     def setupUi(self, entryDetailsDialog):
         if not entryDetailsDialog.objectName():
             entryDetailsDialog.setObjectName(u"entryDetailsDialog")
-        entryDetailsDialog.resize(800, 600)
+        entryDetailsDialog.resize(800, 492)
         self.verticalLayout = QVBoxLayout(entryDetailsDialog)
         self.verticalLayout.setSpacing(9)
         self.verticalLayout.setObjectName(u"verticalLayout")
@@ -33,6 +33,21 @@ class Ui_entryDetailsDialog(object):
         self.infoLayout.setObjectName(u"infoLayout")
         self.infoLayout1 = QVBoxLayout()
         self.infoLayout1.setObjectName(u"infoLayout1")
+        self.idField = QHBoxLayout()
+        self.idField.setObjectName(u"idField")
+        self.idLabel = QLabel(entryDetailsDialog)
+        self.idLabel.setObjectName(u"idLabel")
+
+        self.idField.addWidget(self.idLabel)
+
+        self.idLineEdit = QLineEdit(entryDetailsDialog)
+        self.idLineEdit.setObjectName(u"idLineEdit")
+
+        self.idField.addWidget(self.idLineEdit)
+
+
+        self.infoLayout1.addLayout(self.idField)
+
         self.pathField = QHBoxLayout()
         self.pathField.setObjectName(u"pathField")
         self.pathLabel = QLabel(entryDetailsDialog)
@@ -68,6 +83,21 @@ class Ui_entryDetailsDialog(object):
 
         self.infoLayout2 = QVBoxLayout()
         self.infoLayout2.setObjectName(u"infoLayout2")
+        self.dateField = QHBoxLayout()
+        self.dateField.setObjectName(u"dateField")
+        self.dateLabel = QLabel(entryDetailsDialog)
+        self.dateLabel.setObjectName(u"dateLabel")
+
+        self.dateField.addWidget(self.dateLabel)
+
+        self.dateLineEdit = QLineEdit(entryDetailsDialog)
+        self.dateLineEdit.setObjectName(u"dateLineEdit")
+
+        self.dateField.addWidget(self.dateLineEdit)
+
+
+        self.infoLayout2.addLayout(self.dateField)
+
         self.urlField = QHBoxLayout()
         self.urlField.setObjectName(u"urlField")
         self.urlLabel = QLabel(entryDetailsDialog)
@@ -175,8 +205,10 @@ class Ui_entryDetailsDialog(object):
 
     def retranslateUi(self, entryDetailsDialog):
         entryDetailsDialog.setWindowTitle(QCoreApplication.translate("entryDetailsDialog", u"Dialog", None))
+        self.idLabel.setText(QCoreApplication.translate("entryDetailsDialog", u"Entry ID", None))
         self.pathLabel.setText(QCoreApplication.translate("entryDetailsDialog", u"Project Path", None))
         self.usLabel.setText(QCoreApplication.translate("entryDetailsDialog", u"User Stories", None))
+        self.dateLabel.setText(QCoreApplication.translate("entryDetailsDialog", u"Date", None))
         self.urlLabel.setText(QCoreApplication.translate("entryDetailsDialog", u"API URL", None))
         self.modelLabel.setText(QCoreApplication.translate("entryDetailsDialog", u"Model", None))
         self.gusLabel.setText(QCoreApplication.translate("entryDetailsDialog", u"Generated User Stories", None))

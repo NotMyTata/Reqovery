@@ -1,8 +1,11 @@
 from typing import TypedDict
+from datetime import datetime
 
 
 class EntryData(TypedDict):
-    path: str
-    csv: str
-    url: str
-    model: str
+    id: str
+    p_path: str
+    us_path: str
+    progress: int = 0
+    date: datetime
+    model: str  

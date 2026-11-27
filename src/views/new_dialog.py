@@ -3,6 +3,7 @@ from PySide6.QtCore import QThreadPool
 from services.ollama_service import OllamaService
 from ui.generated.ui_new_dialog import Ui_Dialog
 from config import OLLAMA_URL
+from datetime import datetime
 
 class NewDialog(QDialog):
 
@@ -87,9 +88,11 @@ class NewDialog(QDialog):
 
     def get_data(self):
         return {
+            "id": "ENTRY-1",
             "path": self.ui.pathLineEdit.text().strip(),
             "csv": self.ui.usLineEdit.text().strip(),
             "url": self.ui.urlLineEdit.text().strip(),
-            "model": self.ui.modelComboBox.currentText().strip()
+            "model": self.ui.modelComboBox.currentText().strip(),
+            "date": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         }
     

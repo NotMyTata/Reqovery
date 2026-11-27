@@ -4,10 +4,8 @@ from ui.generated.ui_main_window import Ui_MainWindow
 from views.new_dialog import NewDialog
 from views.entry_details_dialog import EntryDetailsDialog
 from workers.project_worker import ProjectWorker
-from pipelines.scout import scout_project
-from pathlib import Path
 
-TABLE_COLUMNS = ["Name","Path","Status","Score","Date","Actions"]
+TABLE_COLUMNS = ["ID","Path","Model","Status","Progress","Date"]
 
 class MainWindow(QMainWindow):
 
@@ -30,7 +28,7 @@ class MainWindow(QMainWindow):
 
         self.ui.tableWidget.clear()
         self.ui.tableWidget.setColumnCount(len(TABLE_COLUMNS))
-        self.ui.tableWidget.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.ui.tableWidget.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
 
         self.ui.tableWidget.setHorizontalHeaderLabels(TABLE_COLUMNS)
 
@@ -73,21 +71,23 @@ class MainWindow(QMainWindow):
         row = self.ui.tableWidget.rowCount()
         self.ui.tableWidget.insertRow(row)
 
-        self.ui.tableWidget.setItem(row, 0, QTableWidgetItem(data["model"]))
+        # create new entry object then map it to row
+
+        self.ui.tableWidget.setItem(row, 0, QTableWidgetItem(data["id"]))
         self.ui.tableWidget.setItem(row, 1, QTableWidgetItem(data["path"]))
-        self.ui.tableWidget.setItem(row, 2, QTableWidgetItem("Pending"))
-        self.ui.tableWidget.setItem(row, 3, QTableWidgetItem("-"))
-        self.ui.tableWidget.setItem(row, 4, QTableWidgetItem("-"))
-        self.ui.tableWidget.setItem(row, 5, QTableWidgetItem("Processing..."))
+        self.ui.tableWidget.setItem(row, 2, QTableWidgetItem(data["model"]))
+        self.ui.tableWidget.setItem(row, 3, QTableWidgetItem("Pending"))
+        self.ui.tableWidget.setItem(row, 4, QTableWidgetItem("0%"))
+        self.ui.tableWidget.setItem(row, 5, QTableWidgetItem(data["date"]))
 
         # Store complete project data in the first column
         self.ui.tableWidget.item(row, 0).setData(Qt.ItemDataRole.UserRole, data)
 
         worker = ProjectWorker(data)
 
-        worker.progress.connect(lambda progress, message: self.update_project(row, progress, message))
-        worker.succeeded.connect(lambda result: self.project_finished(row, result))
-        worker.failed.connect(lambda error: self.project_failed(row, error))
+        # worker.progress.connect(lambda progress, message: self.update_project(row, progress, message))
+        # worker.succeeded.connect(lambda result: self.project_finished(row, result))
+        # worker.failed.connect(lambda error: self.project_failed(row, error))
 
         self.project_workers.append(worker)
         worker.start()
