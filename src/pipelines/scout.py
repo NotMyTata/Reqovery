@@ -112,59 +112,60 @@ def parse_ai_json(response_text):
 
 
 # ============================================================
-# RESPONSE VALIDATION
+# VALIDATE RESULTS
 # ============================================================
 
-def validate_batch_result(result, batch):
-    categories = ("relevant", "irrelevant")
+def validate_results(directory, results):
 
-    for category in categories:
-        if not isinstance(result.get(category), list):
-            raise ValueError(
-                f"Missing or invalid category: {category}"
-            )
+    root = Path(directory)
 
-    classified = []
+    # Get all actual project files
+    actual_files = set(get_project_files(directory))
 
-    for category in categories:
-        for item in result[category]:
+    relevant = set(results.get("relevant", []))
+    irrelevant = set(results.get("irrelevant", []))
 
-            if not isinstance(item, dict):
-                raise ValueError(
-                    f"Invalid item in {category}"
-                )
+    classified = relevant | irrelevant
 
-            if not isinstance(item.get("path"), str):
-                raise ValueError(
-                    f"Invalid path in {category}"
-                )
+    # Check missing and nonexistent files
+    missing = actual_files - classified
+    nonexistent = classified - actual_files
 
-            if not isinstance(item.get("rational"), str):
-                raise ValueError(
-                    f"Invalid rational in {category}"
-                )
+    # Check duplicate classifications
+    duplicates = relevant & irrelevant
 
-            classified.append(item["path"])
+    print("\n========== VALIDATION ==========")
+    print(f"Actual files: {len(actual_files)}")
+    print(f"Classified files: {len(classified)}")
+    print(f"Relevant: {len(relevant)}")
+    print(f"Irrelevant: {len(irrelevant)}")
+    print(f"Missing classifications: {len(missing)}")
+    print(f"Nonexistent files: {len(nonexistent)}")
+    print(f"Duplicate classifications: {len(duplicates)}")
 
-    expected = set(batch)
-    actual = set(classified)
+    if missing:
+        print("\n--- Missing classifications ---")
+        for path in sorted(missing):
+            print(path)
 
-    if len(classified) != len(actual):
-        raise ValueError(
-            "Duplicate classifications detected"
-        )
+    if nonexistent:
+        print("\n--- Nonexistent files ---")
+        for path in sorted(nonexistent):
+            print(path)
 
-    missing = expected - actual
-    unexpected = actual - expected
+    if duplicates:
+        print("\n--- Duplicate classifications ---")
+        for path in sorted(duplicates):
+            print(path)
 
-    if missing or unexpected:
-        raise ValueError(
-            f"Batch classification mismatch.\n"
-            f"Missing: {sorted(missing)}\n"
-            f"Unexpected: {sorted(unexpected)}"
-        )
+    print("================================\n")
 
-    return True
+    return {
+        "valid": not (missing or nonexistent or duplicates),
+        "missing": sorted(missing),
+        "nonexistent": sorted(nonexistent),
+        "duplicates": sorted(duplicates)
+    }
 
 
 # ============================================================
@@ -259,30 +260,22 @@ def classify_batch(
 # MAIN SCOUT PIPELINE
 # ============================================================
 
-
-
-def scout_project(directory, model, output_file=None):
+def scout_project(directory, model, output_dir=None):
 
     root = Path(directory)
 
-    BASE_DIR = Path(__file__).resolve().parent
-    prompt_path = BASE_DIR / "prompts" / "scout.md"
+    output_dir = Path(
+        output_dir or root
+    )
+    output_dir.mkdir(parents=True, exist_ok=True)
+    output_file = output_dir / "scout_result.json"
 
-    if not prompt_path.is_file():
-        raise FileNotFoundError(prompt_path)
-
-    prompt_template = prompt_path.read_text(encoding="utf-8")
+    prompt_template = generate_prompt()
 
     files = get_project_files(root)
 
     if not files:
         raise ValueError("No project files found")
-
-    output_file = Path(
-        output_file or root / "scout_result.json"
-    )
-
-    output_file.parent.mkdir(parents=True, exist_ok=True)
 
     # Load previous results
     all_results = load_existing_results(output_file)
@@ -374,13 +367,14 @@ def scout_project(directory, model, output_file=None):
     return all_results
 
 
-
 # ============================================================
 # LOAD PREVIOUS RESULTS
 # ============================================================
 
-
 def load_existing_results(output_file):
+
+    output_file = Path(output_file).resolve()
+
     if not output_file.exists():
         return {
             "relevant": [],
@@ -402,3 +396,147 @@ def load_existing_results(output_file):
             "relevant": [],
             "irrelevant": []
         }
+
+# ============================================================
+# RETRY INVALID RESULT
+# ============================================================
+
+def retry_invalid_results(
+    directory,
+    results,
+    model,
+    output_file,
+    max_retries=3
+):
+    root = Path(directory).resolve()
+    output_file = Path(output_file).resolve()
+    prompt_template = generate_prompt()
+
+    actual_files = set(get_project_files(root))
+
+    # Work on copies to avoid modifying the original object
+    results = {
+        "relevant": list(results.get("relevant", [])),
+        "irrelevant": list(results.get("irrelevant", []))
+    }
+
+    def save():
+        output_file.parent.mkdir(parents=True, exist_ok=True)
+
+        output_file.write_text(
+            json.dumps(results, indent=4, ensure_ascii=False),
+            encoding="utf-8"
+        )
+
+    for attempt in range(1, max_retries + 1):
+
+        print(f"\n========== RETRY {attempt}/{max_retries} ==========")
+
+        relevant = set(results["relevant"])
+        irrelevant = set(results["irrelevant"])
+
+        # 1. Resolve duplicates
+        duplicates = relevant & irrelevant
+
+        if duplicates:
+            print(f"Removing {len(duplicates)} duplicates")
+
+            # Keep duplicates in relevant
+            results["irrelevant"] = [
+                path for path in results["irrelevant"]
+                if path not in duplicates
+            ]
+
+        # 2. Remove nonexistent files
+        classified = (
+            set(results["relevant"]) |
+            set(results["irrelevant"])
+        )
+
+        nonexistent = classified - actual_files
+
+        if nonexistent:
+            print(f"Removing {len(nonexistent)} nonexistent files")
+
+            results["relevant"] = [
+                path for path in results["relevant"]
+                if path not in nonexistent
+            ]
+
+            results["irrelevant"] = [
+                path for path in results["irrelevant"]
+                if path not in nonexistent
+            ]
+
+        # 3. Find missing files
+        classified = (
+            set(results["relevant"]) |
+            set(results["irrelevant"])
+        )
+
+        missing = actual_files - classified
+
+        print(f"Missing files: {len(missing)}")
+
+        # Save cleanup immediately
+        save()
+
+        # 4. Everything is valid
+        if not missing:
+            print("\nAll files classified successfully!")
+            break
+
+        # 5. Reclassify only missing files
+        print(f"Reclassifying {len(missing)} files...")
+
+        try:
+            batch_result = classify_batch(
+                batch=sorted(missing),
+                batch_number=attempt,
+                total_batches=max_retries,
+                model=model,
+                prompt_template=prompt_template
+            )
+
+            results["relevant"].extend(
+                batch_result.get("relevant", [])
+            )
+
+            results["irrelevant"].extend(
+                batch_result.get("irrelevant", [])
+            )
+
+            save()
+
+        except Exception as e:
+            print(f"Retry failed: {e}")
+            print("Previous progress has been saved.")
+            break
+
+    # 6. Final validation
+    validation = validate_results(root, results)
+
+    save()
+
+    if validation["valid"]:
+        print("\nSUCCESS: All files classified exactly once.")
+    else:
+        print("\nWARNING: Some files still need attention.")
+        print(f"Remaining missing: {len(validation['missing'])}")
+
+    return results, validation
+
+# ============================================================
+# GENERATE PROMPT
+# ============================================================
+
+def generate_prompt():
+    BASE_DIR = Path(__file__).resolve().parent
+    prompt_path = BASE_DIR / "prompts" / "scout.md"
+
+    if not prompt_path.is_file():
+        raise FileNotFoundError(prompt_path)
+
+    prompt_template = prompt_path.read_text(encoding="utf-8")
+
+    return prompt_template

@@ -39,18 +39,8 @@ Every supplied file must appear exactly once.
 Use this schema:
 
 {{
-    "relevant": [
-        {{
-            "path": "path/to/file.php",
-            "rational": "Explanation"
-        }}
-    ],
-    "irrelevant": [
-        {{
-            "path": "path/to/file.php",
-            "rational": "Explanation"
-        }}
-    ]
+    "relevant": ["path/to/file.php", "path/to/file.php"],
+    "irrelevant": ["path/to/file.php", "path/to/file.php"]
 }}
 
 Do not include directories.
